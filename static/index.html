@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QQ聊天系统</title>
+<style>
+:root {
+    --primary: #1296db;
+    --primary-dark: #0d7ab5;
+    --bg: #eef1f5;
+    --sidebar-bg: #2e3238;
+    --chat-bg: #f5f7fa;
+    --border: #e0e0e0;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; height: 100vh; background: var(--bg); overflow: hidden; }
+
+/* ========== 登录/注册页 ========== */
+#auth-page { position: fixed; inset: 0; background: linear-gradient(135deg, #1296db, #1e50a2); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.auth-box { background: #fff; border-radius: 12px; padding: 40px; width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+.auth-box h1 { text-align: center; color: var(--primary); margin-bottom: 8px; font-size: 28px; }
+.auth-box .subtitle { text-align: center; color: #888; font-size: 13px; margin-bottom: 28px; }
+.auth-box .tabs { display: flex; margin-bottom: 20px; border-bottom: 2px solid #eee; }
+.auth-box .tabs div { flex: 1; text-align: center; padding: 10px; cursor: pointer; color: #888; font-weight: bold; }
+.auth-box .tabs div.active { color: var(--primary); border-bottom: 2px solid var(--primary); margin-bottom: -2px; }
+.auth-box input { width: 100%; padding: 12px; margin-bottom: 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; outline: none; transition: border .2s; }
+.auth-box input:focus { border-color: var(--primary); }
+.auth-box button { width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; transition: background .2s; }
+.auth-box button:hover { background: var(--primary-dark); }
+.auth-box .tip { font-size: 12px; color: #999; margin-top: 14px; text-align: center; line-height: 1.6; }
+.auth-box .err { color: #e74c3c; font-size: 13px; margin-bottom: 10px; text-align: center; min-height: 18px; }
+.form-panel { display: none; }
+.form-panel.active { display: block; }
+
+/* ========== 主界面 ========== */
+#app { display: none; height: 100vh; }
+
+/* 侧边栏 */
+#sidebar { width: 280px; background: var(--sidebar-bg); color: #fff; display: flex; flex-direction: column; float: left; height: 100%; }
+#user-info { padding: 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #444; }
+#user-info .avatar { font-size: 40px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; background: #444; border-radius: 50%; }
+#user-info .meta { flex: 1; }
+#user-info .meta .name { font-size: 15px; font-weight: bold; }
+#user-info .meta .id { font-size: 12px; color: #aaa; }
+#user-info .meta .sig { font-size: 11px; color: #888; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+#logout-btn { background: none; border: none; color: #aaa; cursor: pointer; font-size: 14px; }
+#logout-btn:hover { color: #fff; }
+
+#search-box { padding: 12px; border-bottom: 1px solid #444; }
+#search-box input { width: 100%; padding: 8px 12px; border-radius: 16px; border: none; outline: none; background: #3b3f45; color: #fff; font-size: 13px; }
+#add-friend-btn { width: 100%; margin-top: 8px; padding: 8px; background: #444; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+#add-friend-btn:hover { background: #555; }
+
+#friend-list { flex: 1; overflow-y: auto; }
+.friend-item { padding: 12px 16px; display: flex; align-items: center; gap: 10px; cursor: pointer; border-bottom: 1px solid #3a3a3a; position: relative; }
+.friend-item:hover, .friend-item.active { background: #3b3f45; }
+.friend-item .avatar { font-size: 30px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: #444; border-radius: 50%; position: relative; }
+.friend-item .avatar .online-dot { position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: #3a7; border: 2px solid var(--sidebar-bg); }
+.friend-item .avatar .offline-dot { position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: #888; border: 2px solid var(--sidebar-bg); }
+.friend-item .info { flex: 1; overflow: hidden; }
+.friend-item .info .name { font-size: 14px; }
+.friend-item .info .preview { font-size: 12px; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friend-item .badge { background: #e74c3c; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 9px; min-width: 18px; text-align: center; }
+
+/* 聊天区 */
+#chat-area { margin-left: 280px; height: 100%; display: flex; flex-direction: column; background: var(--chat-bg); }
+#chat-header { padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+#chat-header .name { font-weight: bold; font-size: 16px; }
+#chat-header .status { font-size: 12px; color: #888; }
+#chat-messages { flex: 1; overflow-y: auto; padding: 20px; }
+.msg-row { margin-bottom: 16px; display: flex; align-items: flex-start; gap: 10px; }
+.msg-row.self { flex-direction: row-reverse; }
+.msg-row .avatar { font-size: 28px; width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #ddd; border-radius: 50%; }
+.msg-row .bubble { max-width: 60%; padding: 10px 14px; border-radius: 8px; background: #fff; word-break: break-all; font-size: 14px; line-height: 1.5; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.msg-row.self .bubble { background: #9fea6c; }
+.msg-row .bubble img { max-width: 200px; border-radius: 4px; cursor: pointer; display: block; }
+.msg-row .file-msg { display: flex; align-items: center; gap: 8px; padding: 8px; background: rgba(0,0,0,.03); border-radius: 6px; }
+.msg-row .file-msg .icon { font-size: 28px; }
+.msg-row .file-msg .fname { font-size: 13px; font-weight: bold; }
+.msg-row .file-msg .fsize { font-size: 11px; color: #888; }
+.msg-row .file-msg a { color: var(--primary); text-decoration: none; font-size: 12px; }
+
+#typing-indicator { padding: 0 20px; height: 20px; font-size: 12px; color: #888; font-style: italic; }
+
+#input-bar { padding: 12px; background: #fff; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; }
+#input-bar .tools { display: flex; gap: 6px; }
+#input-bar .tools button { background: none; border: none; font-size: 20px; cursor: pointer; padding: 6px 10px; border-radius: 4px; }
+#input-bar .tools button:hover { background: #eee; }
+#msg-input { flex: 1; padding: 10px 14px; border: 1px solid #ddd; border-radius: 20px; outline: none; font-size: 14px; resize: none; max-height: 100px; }
+#send-btn { padding: 10px 22px; background: var(--primary); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+#send-btn:hover { background: var(--primary-dark); }
+
+#file-input { display: none; }
+#file-preview-bar { padding: 8px 20px; background: #fff; border-top: 1px solid var(--border); font-size: 13px; color: #555; display: none; align-items: center; gap: 8px; }
+#file-preview-bar.show { display: flex; }
+#file-preview-bar .clear { margin-left: auto; cursor: pointer; color: #e74c3c; }
+
+/* 空状态 */
+#empty-state { flex: 1; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 16px; flex-direction: column; gap: 12px; }
+#empty-state .big { font-size: 60px; }
+
+/* Toast */
+#toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 20px; border-radius: 6px; font-size: 14px; z-index: 2000; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#toast.show { opacity: 1; }
+
+/* 添加好友弹窗 */
+.modal-mask { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1500; align-items: center; justify-content: center; }
+.modal-mask.show { display: flex; }
+.modal { background: #fff; border-radius: 10px; padding: 24px; width: 340px; }
+.modal h3 { margin-bottom: 16px; color: var(--primary); }
+.modal input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 14px; outline: none; }
+.modal .actions { display: flex; gap: 10px; }
+.modal .actions button { flex: 1; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+.modal .actions .confirm { background: var(--primary); color: #fff; }
+.modal .actions .cancel { background: #eee; color: #333; }
+.modal .result { margin-top: 12px; padding: 10px; background: #f5f5f5; border-radius: 6px; font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+
+<!-- ============ 登录/注册页 ============ -->
+<div id="auth-page">
+    <div class="auth-box">
+        <h1>💬 QQ聊天</h1>
+        <p class="subtitle">异地实时聊天 · 支持文字/图片/文件</p>
+        <div class="tabs">
+            <div class="active" onclick="switchTab('login')">登录</div>
+            <div onclick="switchTab('register')">注册</div>
+        </div>
+
+        <!-- 登录 -->
+        <div class="form-panel active" id="panel-login">
+            <div class="err" id="login-err"></div>
+            <input type="number" id="login-id" placeholder="账号 (数字ID)">
+            <input type="password" id="login-pwd" placeholder="密码">
+            <button onclick="doLogin()">登 录</button>
+        </div>
+
+        <!-- 注册 -->
+        <div class="form-panel" id="panel-register">
+            <div class="err" id="register-err"></div>
+            <input type="text" id="reg-name" placeholder="昵称 (可中文)">
+            <input type="password" id="reg-pwd" placeholder="密码 (至少4位)">
+            <button onclick="doRegister()">注 册</button>
+        </div>
+
+        <p class="tip">注册后系统自动分配数字账号<br>用「账号 + 密码」登录，通过账号添加好友</p>
+    </div>
+</div>
+
+<!-- ============ 主界面 ============ -->
+<div id="app">
+    <!-- 侧边栏 -->
+    <div id="sidebar">
+        <div id="user-info">
+            <div class="avatar" id="my-avatar">🙂</div>
+            <div class="meta">
+                <div class="name" id="my-name"></div>
+                <div class="id" id="my-id"></div>
+                <div class="sig" id="my-sig"></div>
+            </div>
+            <button id="logout-btn" onclick="doLogout()" title="退出登录">⏻</button>
+        </div>
+        <div id="search-box">
+            <input type="number" id="search-input" placeholder="🔍 输入好友数字账号添加" onkeydown="if(event.key==='Enter')openAddFriend()">
+            <button id="add-friend-btn" onclick="openAddFriend()">＋ 添加好友</button>
+        </div>
+        <div id="friend-list"></div>
+    </div>
+
+    <!-- 聊天区 -->
+    <div id="chat-area">
+        <div id="chat-header" style="display:none">
+            <div class="avatar" id="chat-avatar" style="font-size:26px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:#ddd;border-radius:50%">🙂</div>
+            <div>
+                <div class="name" id="chat-name"></div>
+                <div class="status" id="chat-status"></div>
+            </div>
+        </div>
+        <div id="chat-messages"></div>
+        <div id="typing-indicator"></div>
+        <div id="file-preview-bar">
+            <span id="file-preview-name"></span>
+            <span class="clear" onclick="clearFile()">✕ 取消</span>
+        </div>
+        <div id="input-bar" style="display:none">
+            <div class="tools">
+                <button onclick="document.getElementById('file-input').click()" title="发送文件">📎</button>
+                <button onclick="triggerImage()" title="发送图片">🖼️</button>
+            </div>
+            <input type="file" id="file-input" onchange="onFileSelected(event)">
+            <textarea id="msg-input" rows="1" placeholder="输入消息..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+            <button id="send-btn" onclick="sendMessage()">发送</button>
+        </div>
+        <div id="empty-state">
+            <div class="big">💬</div>
+            <div>选择一个好友开始聊天</div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加好友弹窗 -->
+<div class="modal-mask" id="add-modal">
+    <div class="modal">
+        <h3>添加好友</h3>
+        <input type="number" id="add-id" placeholder="请输入对方的数字账号">
+        <div class="result" id="add-result"></div>
+        <div class="actions">
+            <button class="cancel" onclick="closeAddFriend()">取消</button>
+            <button class="confirm" onclick="confirmAddFriend()">添加</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============ 全局状态 ============
+const API = "";  // 同源
+let TOKEN = localStorage.getItem("token") || "";
+let MY_ID = null;
+let MY_NAME = "";
+let ws = null;
+let currentFriend = null;       // 当前聊天好友 {id, name, avatar, online}
+let selectedFile = null;
+let friends = [];               // 好友列表缓存
+let messageCache = {};          // {friendId: [msgs]}
+let unread = {};                // {friendId: count}
+
+// ============ Toast ============
+function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2500);
+}
+
+// ============ API 封装 ============
+async function api(path, method = "GET", body = null) {
+    const headers = { "Authorization": "Bearer " + TOKEN };
+    if (body && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
+    const res = await fetch(API + path, {
+        method,
+        headers,
+        body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : null,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "请求失败");
+    return data;
+}
+
+// ============ 登录/注册 ============
+function switchTab(tab) {
+    document.querySelectorAll(".form-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".auth-box .tabs div").forEach(d => d.classList.remove("active"));
+    document.getElementById("panel-" + tab).classList.add("active");
+    event.target.classList.add("active");
+}
+
+async function doRegister() {
+    const name = document.getElementById("reg-name").value.trim();
+    const pwd = document.getElementById("reg-pwd").value;
+    const err = document.getElementById("register-err");
+    err.textContent = "";
+    if (!name || !pwd) { err.textContent = "请填写完整信息"; return; }
+    try {
+        const res = await fetch(API + "/api/register?username=" + encodeURIComponent(name) + "&password=" + encodeURIComponent(pwd), { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) { err.textContent = data.detail || "注册失败"; return; }
+        toast(`注册成功！你的账号是 ${data.user_id}，请记住它`);
+        // 自动填充登录
+        document.getElementById("login-id").value = data.user_id;
+        document.getElementById("login-pwd").value = pwd;
+        switchTab("login");
+        document.querySelectorAll(".auth-box .tabs div")[0].classList.add("active");
+    } catch (e) {
+        err.textContent = e.message;
+    }
+}
+
+async function doLogin() {
+    const id = document.getElementById("login-id").value.trim();
+    const pwd = document.getElementById("login-pwd").value;
+    const err = document.getElementById("login-err");
+    err.textContent = "";
+    if (!id || !pwd) { err.textContent = "请填写账号和密码"; return; }
+    try {
+        const res = await fetch(API + "/api/login?user_id=" + encodeURIComponent(id) + "&password=" + encodeURIComponent(pwd), { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) { err.textContent = data.detail || "登录失败"; return; }
+        TOKEN = data.token;
+        MY_ID = data.user.id;
+        MY_NAME = data.user.username;
+        localStorage.setItem("token", TOKEN);
+        showMain(data.user);
+        connectWS();
+        loadFriends();
+    } catch (e) {
+        err.textContent = e.message;
+    }
+}
+
+function doLogout() {
+    TOKEN = "";
+    MY_ID = null;
+    localStorage.removeItem("token");
+    if (ws) ws.close();
+    document.getElementById("app").style.display = "none";
+    document.getElementById("auth-page").style.display = "flex";
+}
+
+function showMain(user) {
+    document.getElementById("auth-page").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    document.getElementById("my-avatar").textContent = user.avatar || "🙂";
+    document.getElementById("my-name").textContent = user.username;
+    document.getElementById("my-id").textContent = "账号: " + user.id;
+    document.getElementById("my-sig").textContent = user.signature || "";
+}
+
+// ============ WebSocket ============
+function connectWS() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(`${proto}//${location.host}/ws`);
+
+    ws.onopen = () => {
+        ws.send(JSON.stringify({ token: TOKEN }));
+    };
+
+    ws.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        handleWSMessage(data);
+    };
+
+    ws.onclose = () => {
+        // 自动重连
+        setTimeout(() => { if (TOKEN) connectWS(); }, 3000);
+    };
+}
+
+function handleWSMessage(data) {
+    switch (data.type) {
+        case "auth_success":
+            console.log("WebSocket 认证成功");
+            break;
+        case "text":
+        case "file":
+            // 收到消息
+            const fromId = data.from_id;
+            appendMessage(data, false);
+            // 如果当前不在该好友窗口，标记未读
+            if (!currentFriend || currentFriend.id !== fromId) {
+                unread[fromId] = (unread[fromId] || 0) + 1;
+                updateFriendListUI();
+            }
+            break;
+        case "online_status":
+            // 更新好友在线状态
+            const friend = friends.find(f => f.id === data.user_id);
+            if (friend) {
+                friend.online = data.online;
+                if (currentFriend && currentFriend.id === data.user_id) {
+                    document.getElementById("chat-status").textContent = data.online ? "在线" : "离线";
+                }
+                updateFriendListUI();
+            }
+            break;
+        case "error":
+            toast(data.message);
+            break;
+    }
+}
+
+// ============ 好友 ============
+async function loadFriends() {
+    try {
+        const data = await api("/api/friends");
+        friends = data.friends || [];
+        updateFriendListUI();
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function updateFriendListUI() {
+    const list = document.getElementById("friend-list");
+    list.innerHTML = "";
+    friends.forEach(f => {
+        const div = document.createElement("div");
+        div.className = "friend-item" + (currentFriend && currentFriend.id === f.id ? " active" : "");
+        div.onclick = () => selectFriend(f);
+        const dot = f.online ? "online-dot" : "offline-dot";
+        const unreadCount = unread[f.id] || 0;
+        div.innerHTML = `
+            <div class="avatar">${f.avatar || '🙂'}<span class="${dot}"></span></div>
+            <div class="info">
+                <div class="name">${f.username}</div>
+                <div class="preview">${f.signature || (f.online ? '在线' : '离线')}</div>
+            </div>
+            ${unreadCount > 0 ? `<div class="badge">${unreadCount}</div>` : ""}
+        `;
+        list.appendChild(div);
+    });
+}
+
+function selectFriend(friend) {
+    currentFriend = friend;
+    unread[friend.id] = 0;
+    updateFriendListUI();
+
+    document.getElementById("empty-state").style.display = "none";
+    document.getElementById("chat-header").style.display = "flex";
+    document.getElementById("input-bar").style.display = "flex";
+
+    document.getElementById("chat-avatar").textContent = friend.avatar || "🙂";
+    document.getElementById("chat-name").textContent = friend.username;
+    document.getElementById("chat-status").textContent = friend.online ? "在线" : "离线";
+
+    loadMessages(friend.id);
+}
+
+async function loadMessages(friendId) {
+    try {
+        const data = await api("/api/messages/" + friendId);
+        const box = document.getElementById("chat-messages");
+        box.innerHTML = "";
+        (data.messages || []).forEach(msg => {
+            appendMessage({
+                type: msg.content_type === "file" ? "file" : "text",
+                from_id: msg.from_id,
+                content: msg.content,
+                filename: msg.file_name,
+                url: msg.file_url,
+                size: msg.file_size,
+                time: msg.created_at.split(" ")[1]?.substring(0,5) || "",
+                is_image: msg.file_name && /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(msg.file_name),
+            }, true);
+        });
+        scrollBottom();
+    } catch (e) {
+        toast(e.message);
+    }
+}
+
+// ============ 消息显示 ============
+function appendMessage(data, isHistory) {
+    if (!currentFriend || (data.from_id !== currentFriend.id && data.from_id !== MY_ID)) {
+        // 不在当前聊天窗口，但仍然记录到缓存
+        if (!isHistory) {
+            // 只缓存非历史消息的提示
+        }
+    }
+    const box = document.getElementById("chat-messages");
+    const isSelf = data.from_id === MY_ID;
+    const row = document.createElement("div");
+    row.className = "msg-row" + (isSelf ? " self" : "");
+
+    let contentHtml = "";
+    if (data.type === "file") {
+        if (data.is_image) {
+            contentHtml = `<img src="${data.url}" onclick="window.open('${data.url}')">`;
+        } else {
+            const sizeStr = data.size ? `(${(data.size/1024).toFixed(1)}KB)` : "";
+            contentHtml = `<div class="file-msg">
+                <span class="icon">📄</span>
+                <div>
+                    <div class="fname">${data.filename}</div>
+                    <div class="fsize">${sizeStr}</div>
+                </div>
+                <a href="${data.url}" download="${data.filename}" target="_blank">下载</a>
+            </div>`;
+        }
+    } else {
+        contentHtml = data.content || "";
+    }
+
+    row.innerHTML = `
+        <div class="avatar">${isSelf ? (document.getElementById("my-avatar").textContent) : (currentFriend ? currentFriend.avatar : '🙂')}</div>
+        <div class="bubble">${contentHtml}</div>
+    `;
+    box.appendChild(row);
+    scrollBottom();
+}
+
+function scrollBottom() {
+    const box = document.getElementById("chat-messages");
+    box.scrollTop = box.scrollHeight;
+}
+
+// ============ 发送消息 ============
+async function sendMessage() {
+    if (!currentFriend) { toast("请先选择好友"); return; }
+
+    const input = document.getElementById("msg-input");
+    const text = input.value.trim();
+
+    // 发送文件（如果有）
+    if (selectedFile) {
+        await uploadAndSendFile();
+    }
+
+    // 发送文字
+    if (text) {
+        ws.send(JSON.stringify({
+            type: "text",
+            to: currentFriend.id,
+            content: text,
+        }));
+        // 本地立即显示
+        appendMessage({
+            type: "text",
+            from_id: MY_ID,
+            content: text,
+            time: new Date().toLocaleTimeString("zh-CN", {hour:"2-digit",minute:"2-digit"}),
+        });
+        input.value = "";
+    }
+}
+
+async function uploadAndSendFile() {
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+    try {
+        const data = await api("/api/upload", "POST", formData);
+        ws.send(JSON.stringify({
+            type: "file",
+            to: currentFriend.id,
+            filename: data.filename,
+            url: data.url,
+            size: data.size,
+            is_image: data.is_image,
+        }));
+        appendMessage({
+            type: "file",
+            from_id: MY_ID,
+            filename: data.filename,
+            url: data.url,
+            size: data.size,
+            is_image: data.is_image,
+        });
+        clearFile();
+    } catch (e) {
+        toast("文件发送失败: " + e.message);
+    }
+}
+
+// ============ 文件选择 ============
+function triggerImage() {
+    const input = document.getElementById("file-input");
+    input.accept = "image/*";
+    input.click();
+}
+// 重置accept，让同一个input可复用
+document && document.addEventListener("DOMContentLoaded", () => {
+    const fi = document.getElementById("file-input");
+    if (fi) fi.accept = "*/*";
+});
+
+function onFileSelected(e) {
+    selectedFile = e.target.files[0];
+    if (!selectedFile) return;
+    const bar = document.getElementById("file-preview-bar");
+    document.getElementById("file-preview-name").textContent =
+        `📎 ${selectedFile.name} (${(selectedFile.size/1024).toFixed(1)}KB)`;
+    bar.classList.add("show");
+}
+
+function clearFile() {
+    selectedFile = null;
+    document.getElementById("file-preview-bar").classList.remove("show");
+    document.getElementById("file-input").value = "";
+}
+
+// ============ 添加好友 ============
+function openAddFriend() {
+    const val = document.getElementById("search-input").value.trim();
+    document.getElementById("add-id").value = val;
+    document.getElementById("add-modal").classList.add("show");
+    document.getElementById("add-result").style.display = "none";
+}
+function closeAddFriend() {
+    document.getElementById("add-modal").classList.remove("show");
+}
+async function confirmAddFriend() {
+    const id = document.getElementById("add-id").value.trim();
+    const result = document.getElementById("add-result");
+    if (!id) { result.style.display = "block"; result.textContent = "请输入账号"; return; }
+    try {
+        // 先查用户信息
+        const userInfo = await api("/api/user/" + id);
+        result.style.display = "block";
+        result.innerHTML = `找到用户: <b>${userInfo.username}</b> (${userInfo.online ? '在线' : '离线'})<br>确认添加？`;
+        // 确认添加
+        const addRes = await api("/api/friends/add?friend_id=" + id, "POST");
+        result.innerHTML = `✅ ${addRes.message}`;
+        setTimeout(() => {
+            closeAddFriend();
+            loadFriends();
+            document.getElementById("search-input").value = "";
+        }, 1500);
+    } catch (e) {
+        result.style.display = "block";
+        result.textContent = "❌ " + e.message;
+    }
+}
+
+// ============ 启动 ============
+// 如果已有token，尝试自动登录
+window.onload = async () => {
+    if (TOKEN) {
+        try {
+            const me = await api("/api/me");
+            MY_ID = me.id;
+            MY_NAME = me.username;
+            showMain(me);
+            connectWS();
+            loadFriends();
+        } catch (e) {
+            localStorage.removeItem("token");
+            TOKEN = "";
+        }
+    }
+};
+</script>
+
+</body>
+</html>
